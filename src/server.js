@@ -6,7 +6,7 @@ dotenv.config();
 
 const startServer = async () => {
   try {
-    // await connectDB();
+    await connectDB();
 
     const PORT = process.env.PORT || 5000;
 
