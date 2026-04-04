@@ -1,67 +1,40 @@
 import * as orderService from './order.service.js';
+import asyncHandler from '../../common/middlewares/asyncHandler.js';
 
-export const createOrder = async (req, res, next) => {
-  try {
-    const order = await orderService.createOrder(req.body);
-    res.status(201).json(order);
-  } catch (err) {
-    next(err);
-  }
-};
+export const createOrder = asyncHandler(async (req, res) => {
+  const order = await orderService.createOrder(req.body);
+  res.status(201).json(order);
+});
 
-export const getOrders = async (req, res, next) => {
-  try {
-    const result = await orderService.getOrders(req.query);
-    res.json(result);
-  } catch (err) {
-    next(err);
-  }
-};
+export const getOrderById = asyncHandler(async (req, res) => {
+  const order = await orderService.getOrderById(req.params.id);
+  res.json(order);
+});
 
-export const getOrderById = async (req, res, next) => {
-  try {
-    const order = await orderService.getOrderById(req.params.id);
-    res.json(order);
-  } catch (err) {
-    next(err);
-  }
-};
+export const getOrders = asyncHandler(async (req, res) => {
+  const result = await orderService.getOrders(req.query);
+  res.json(result);
+});
 
-export const updateOrderStatus = async (req, res, next) => {
-  try {
-    const {status} = req.body;
+export const updateOrderStatus = asyncHandler(async (req, res) => {
+  const {status} = req.body;
 
-    const order = await orderService.updateOrderStatus(req.params.id, status);
+  const order = await orderService.updateOrderStatus(req.params.id, status);
 
-    res.json(order);
-  } catch (err) {
-    next(err);
-  }
-};
+  res.json(order);
+});
 
-export const getTopSellingProducts = async (req, res, next) => {
-  try {
-    const data = await orderService.getTopSellingProducts();
-    res.json(data);
-  } catch (err) {
-    next(err);
-  }
-};
+export const getTopSellingProducts = asyncHandler(async (req, res) => {
+  const data = await orderService.getTopSellingProducts();
+  res.json(data);
+});
 
-export const getRevenueByDay = async (req, res, next) => {
-  try {
-    const data = await orderService.getRevenueByDay();
-    res.json(data);
-  } catch (err) {
-    next(err);
-  }
-};
+export const getRevenueByDay = asyncHandler(async (req, res) => {
+  const data = await orderService.getRevenueByDay();
+  res.json(data);
+});
 
-export const getCustomerSummary = async (req, res, next) => {
-  try {
-    const data = await orderService.getCustomerSummary();
-    res.json(data);
-  } catch (err) {
-    next(err);
-  }
-};
+export const getCustomerSummary = asyncHandler(async (req, res) => {
+  const data = await orderService.getCustomerSummary();
+  res.json(data);
+});

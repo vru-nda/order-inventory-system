@@ -1,8 +1,9 @@
+import {CustomError} from '../../common/errors/customError.js';
 import * as productRepo from './product.repository.js';
 
 export const createProduct = async (data) => {
   if (!data.name || !data.price) {
-    throw new Error('Name and price are required');
+    throw new CustomError('Name and price are required', 400);
   }
 
   return productRepo.createProduct(data);
@@ -38,7 +39,7 @@ export const updateProduct = async (id, data) => {
   const updated = await productRepo.updateProductById(id, data);
 
   if (!updated) {
-    throw new Error('Product not found');
+    throw new CustomError('Product not found', 404);
   }
 
   return updated;

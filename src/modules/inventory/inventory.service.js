@@ -1,10 +1,11 @@
+import {CustomError} from '../../common/errors/customError.js';
 import * as inventoryRepo from './inventory.repository.js';
 
 export const updateInventory = async (data) => {
   const {productId, warehouseId, quantity} = data;
 
   if (!productId || !warehouseId || quantity < 0) {
-    throw new Error('Invalid inventory data');
+    throw new CustomError('Invalid inventory data', 400);
   }
 
   return inventoryRepo.updateOrInsertInventory(data);
@@ -12,7 +13,7 @@ export const updateInventory = async (data) => {
 
 export const getInventory = async (productId) => {
   if (!productId) {
-    throw new Error('Product ID is required');
+    throw new CustomError('Product ID is required', 400);
   }
 
   return inventoryRepo.getInventoryByProduct(productId);

@@ -3,10 +3,11 @@ import * as inventoryRepo from '../inventory/inventory.repository.js';
 import {Product} from '../product/product.model.js';
 import * as orderRepo from './order.repository.js';
 import {ALLOWED_ORDER_TRANSITION} from '../../common/constants/order.js';
+import {CustomError} from '../../common/errors/customError.js';
 
 export const createOrder = async ({userId, items}) => {
   if (!userId || !items?.length) {
-    throw new Error('Invalid order data');
+    throw new CustomError('Invalid order data', 400);
   }
 
   const session = await mongoose.startSession();
@@ -21,7 +22,9 @@ export const createOrder = async ({userId, items}) => {
 
       // 1. Get product price
       const product = await Product.findById(productId);
-      if (!product) throw new Error('Product not found');
+      if (!product) {
+        throw new CustomError('Product not found', 404);
+      }
 
       // 2. Deduct inventory
       const updatedInventory = await inventoryRepo.deductStock({
@@ -32,7 +35,7 @@ export const createOrder = async ({userId, items}) => {
       });
 
       if (!updatedInventory) {
-        throw new Error('Insufficient stock');
+        throw new CustomError('Insufficient stock', 400);
       }
 
       const itemTotal = product.price * quantity;
@@ -94,7 +97,7 @@ export const getOrderById = async (id) => {
   const order = await orderRepo.getOrderById(id);
 
   if (!order) {
-    throw new Error('Order not found');
+    throw new CustomError('Order not found', 404);
   }
 
   return order;
@@ -102,13 +105,13 @@ export const getOrderById = async (id) => {
 
 export const updateOrderStatus = async (id, newStatus) => {
   if (!newStatus) {
-    throw new Error('Status is required');
+    throw new CustomError('Status is required', 400);
   }
 
   const order = await orderRepo.getOrderById(id);
 
   if (!order) {
-    throw new Error('Order not found');
+    throw new CustomError('Order not found', 404);
   }
 
   const currentStatus = order.status;
@@ -116,8 +119,9 @@ export const updateOrderStatus = async (id, newStatus) => {
   const allowed = ALLOWED_ORDER_TRANSITION[currentStatus] || [];
 
   if (!allowed.includes(newStatus)) {
-    throw new Error(
+    throw new CustomError(
       `Invalid status transition from ${currentStatus} to ${newStatus}`,
+      400,
     );
   }
 
