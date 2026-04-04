@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import ORDER_STATUS from '../../common/constants/order.js';
+import {ORDER_STATUS} from '../../common/constants/order.js';
 
 const orderItemSchema = new mongoose.Schema({
   productId: {

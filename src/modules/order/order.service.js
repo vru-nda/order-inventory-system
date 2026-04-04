@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
-import * as orderRepo from './order.repository.js';
 import * as inventoryRepo from '../inventory/inventory.repository.js';
 import {Product} from '../product/product.model.js';
+import * as orderRepo from './order.repository.js';
+import {ALLOWED_ORDER_TRANSITION} from '../../common/constants/order.js';
 
 export const createOrder = async ({userId, items}) => {
   if (!userId || !items?.length) {
@@ -63,4 +64,74 @@ export const createOrder = async ({userId, items}) => {
   } finally {
     session.endSession();
   }
+};
+
+export const getOrders = async (query) => {
+  const page = parseInt(query.page) || 1;
+  const limit = parseInt(query.limit) || 10;
+  const skip = (page - 1) * limit;
+
+  let filter = {};
+
+  if (query.status) {
+    filter.status = query.status;
+  }
+
+  if (query.userId) {
+    filter.userId = query.userId;
+  }
+
+  const orders = await orderRepo.getOrders({filter, skip, limit});
+
+  return {
+    data: orders,
+    page,
+    limit,
+  };
+};
+
+export const getOrderById = async (id) => {
+  const order = await orderRepo.getOrderById(id);
+
+  if (!order) {
+    throw new Error('Order not found');
+  }
+
+  return order;
+};
+
+export const updateOrderStatus = async (id, newStatus) => {
+  if (!newStatus) {
+    throw new Error('Status is required');
+  }
+
+  const order = await orderRepo.getOrderById(id);
+
+  if (!order) {
+    throw new Error('Order not found');
+  }
+
+  const currentStatus = order.status;
+
+  const allowed = ALLOWED_ORDER_TRANSITION[currentStatus] || [];
+
+  if (!allowed.includes(newStatus)) {
+    throw new Error(
+      `Invalid status transition from ${currentStatus} to ${newStatus}`,
+    );
+  }
+
+  return orderRepo.updateOrderById(id, {status: newStatus});
+};
+
+export const getTopSellingProducts = async () => {
+  return orderRepo.getTopSellingProducts();
+};
+
+export const getRevenueByDay = async () => {
+  return orderRepo.getRevenueByDay();
+};
+
+export const getCustomerSummary = async () => {
+  return orderRepo.getCustomerSummary();
 };
