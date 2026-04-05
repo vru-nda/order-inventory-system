@@ -10,6 +10,8 @@ router.get('/:id', orderController.getOrderById);
 
 router.patch('/:id/status', orderController.updateOrderStatus);
 
+router.patch('/:id/items', orderController.updateOrderItems);
+
 router.get('/analytics/top-products', orderController.getTopSellingProducts);
 
 router.get('/analytics/revenue', orderController.getRevenueByDay);

@@ -37,3 +37,11 @@ export const deductStock = async ({
     {new: true, session},
   );
 };
+
+export const addStock = async ({productId, warehouseId, quantity, session}) => {
+  return Inventory.findOneAndUpdate(
+    {productId, warehouseId},
+    {$inc: {quantity: quantity}},
+    {new: true, session},
+  );
+};

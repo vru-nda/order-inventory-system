@@ -38,6 +38,11 @@ const orderSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    orderRequestId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
   },
   {
     timestamps: true,

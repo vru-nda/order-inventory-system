@@ -12,6 +12,10 @@ export const getOrders = async ({filter, skip, limit}) => {
   return Order.find(filter).skip(skip).limit(limit).sort({createdAt: -1});
 };
 
+export const countOrders = async (filter) => {
+  return Order.countDocuments(filter);
+};
+
 export const updateOrderById = async (id, data) => {
   return Order.findByIdAndUpdate(id, data, {new: true});
 };
@@ -76,4 +80,8 @@ export const getCustomerSummary = async () => {
     },
     {$sort: {totalSpent: -1}},
   ]);
+};
+
+export const findByOrderRequestId = async (key) => {
+  return Order.findOne({orderRequestId: key});
 };

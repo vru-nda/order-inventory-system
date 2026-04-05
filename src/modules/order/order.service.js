@@ -5,9 +5,17 @@ import * as orderRepo from './order.repository.js';
 import {ALLOWED_ORDER_TRANSITION} from '../../common/constants/order.js';
 import {CustomError} from '../../common/errors/customError.js';
 
-export const createOrder = async ({userId, items}) => {
+export const createOrder = async ({userId, items, orderRequestId}) => {
   if (!userId || !items?.length) {
     throw new CustomError('Invalid order data', 400);
+  }
+
+  // If an order with the same key exists, return it instead of creating a new one
+  if (orderRequestId) {
+    console.log('Returning existing order for request ID:', orderRequestId);
+
+    const existing = await orderRepo.findByOrderRequestId(orderRequestId);
+    if (existing) return existing;
   }
 
   const session = await mongoose.startSession();
@@ -35,7 +43,10 @@ export const createOrder = async ({userId, items}) => {
       });
 
       if (!updatedInventory) {
-        throw new CustomError('Insufficient stock', 400);
+        throw new CustomError('Insufficient stock', 400, {
+          productId,
+          requestedQty: quantity,
+        });
       }
 
       const itemTotal = product.price * quantity;
@@ -55,6 +66,7 @@ export const createOrder = async ({userId, items}) => {
         userId,
         items: orderItems,
         totalAmount,
+        orderRequestId,
       },
       session,
     );
@@ -84,12 +96,19 @@ export const getOrders = async (query) => {
     filter.userId = query.userId;
   }
 
-  const orders = await orderRepo.getOrders({filter, skip, limit});
+  const [orders, total] = await Promise.all([
+    orderRepo.getOrders({filter, skip, limit}),
+    orderRepo.countOrders(filter),
+  ]);
 
   return {
     data: orders,
-    page,
-    limit,
+    meta: {
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit),
+    },
   };
 };
 
@@ -114,18 +133,85 @@ export const updateOrderStatus = async (id, newStatus) => {
     throw new CustomError('Order not found', 404);
   }
 
-  const currentStatus = order.status;
-
-  const allowed = ALLOWED_ORDER_TRANSITION[currentStatus] || [];
+  const allowed = ALLOWED_ORDER_TRANSITION[order.status] || [];
 
   if (!allowed.includes(newStatus)) {
     throw new CustomError(
-      `Invalid status transition from ${currentStatus} to ${newStatus}`,
+      `Invalid status transition from ${order.status} to ${newStatus}`,
       400,
     );
   }
 
   return orderRepo.updateOrderById(id, {status: newStatus});
+};
+
+export const updateOrderItems = async (orderId, newItems) => {
+  const order = await orderRepo.getOrderById(orderId);
+
+  if (!order) {
+    throw new CustomError('Order not found', 404);
+  }
+
+  if (order.status !== 'created') {
+    throw new CustomError('Only unconfirmed orders can be modified', 400);
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    let totalAmount = 0;
+
+    for (const newItem of newItems) {
+      const existingItem = order.items.find(
+        (i) => i.productId.toString() === newItem.productId,
+      );
+
+      const diff = newItem.quantity - (existingItem?.quantity || 0);
+
+      if (diff > 0) {
+        // need more stock
+        const updated = await inventoryRepo.deductStock({
+          productId: newItem.productId,
+          warehouseId: newItem.warehouseId,
+          quantity: diff,
+          session,
+        });
+
+        if (!updated) {
+          throw new CustomError('Insufficient stock', 400);
+        }
+      }
+
+      if (diff < 0) {
+        // return stock
+        await inventoryRepo.addStock({
+          productId: newItem.productId,
+          warehouseId: newItem.warehouseId,
+          quantity: Math.abs(diff),
+          session,
+        });
+      }
+
+      const product = await Product.findById(newItem.productId);
+
+      totalAmount += product.price * newItem.quantity;
+    }
+
+    order.items = newItems;
+    order.totalAmount = totalAmount;
+
+    await order.save({session});
+
+    await session.commitTransaction();
+
+    return order;
+  } catch (err) {
+    await session.abortTransaction();
+    throw err;
+  } finally {
+    session.endSession();
+  }
 };
 
 export const getTopSellingProducts = async () => {

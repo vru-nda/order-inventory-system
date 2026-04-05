@@ -27,9 +27,10 @@ export const getProducts = async (query) => {
 
   return {
     data: products,
-    pagination: {
-      total,
+    meta: {
       page,
+      limit,
+      total,
       pages: Math.ceil(total / limit),
     },
   };
