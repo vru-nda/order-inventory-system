@@ -6,6 +6,7 @@ export const createOrder = asyncHandler(async (req, res) => {
 
   const order = await orderService.createOrder({
     ...req.body,
+    userId: req.user.id,
     orderRequestId,
   });
 
@@ -16,7 +17,7 @@ export const createOrder = asyncHandler(async (req, res) => {
 });
 
 export const getOrderById = asyncHandler(async (req, res) => {
-  const order = await orderService.getOrderById(req.params.id);
+  const order = await orderService.getOrderById(req.params.id, req.user);
   res.status(200).json({
     success: true,
     data: order,
@@ -24,7 +25,7 @@ export const getOrderById = asyncHandler(async (req, res) => {
 });
 
 export const getOrders = asyncHandler(async (req, res) => {
-  const result = await orderService.getOrders(req.query);
+  const result = await orderService.getOrders(req.query, req.user);
   res.status(200).json({
     success: true,
     data: result.data,
@@ -35,7 +36,11 @@ export const getOrders = asyncHandler(async (req, res) => {
 export const updateOrderStatus = asyncHandler(async (req, res) => {
   const {status} = req.body;
 
-  const order = await orderService.updateOrderStatus(req.params.id, status);
+  const order = await orderService.updateOrderStatus(
+    req.params.id,
+    status,
+    req.user,
+  );
 
   res.status(200).json({
     success: true,
@@ -47,6 +52,7 @@ export const updateOrderItems = asyncHandler(async (req, res) => {
   const order = await orderService.updateOrderItems(
     req.params.id,
     req.body.items,
+    req.user,
   );
 
   res.json({

@@ -14,7 +14,10 @@ export const createOrder = async ({userId, items, orderRequestId}) => {
   if (orderRequestId) {
     console.log('Returning existing order for request ID:', orderRequestId);
 
-    const existing = await orderRepo.findByOrderRequestId(orderRequestId);
+    const existing = await orderRepo.findByOrderRequestId(
+      orderRequestId,
+      userId,
+    );
     if (existing) return existing;
   }
 
@@ -81,19 +84,23 @@ export const createOrder = async ({userId, items, orderRequestId}) => {
   }
 };
 
-export const getOrders = async (query) => {
+export const getOrders = async (query, user) => {
   const page = parseInt(query.page) || 1;
   const limit = parseInt(query.limit) || 10;
   const skip = (page - 1) * limit;
 
   let filter = {};
 
+  if (user.role !== 'admin') {
+    filter.userId = user.id;
+  }
+
   if (query.status) {
     filter.status = query.status;
   }
 
-  if (query.userId) {
-    filter.userId = query.userId;
+  if (query.status) {
+    filter.status = query.status;
   }
 
   const [orders, total] = await Promise.all([
@@ -112,8 +119,14 @@ export const getOrders = async (query) => {
   };
 };
 
-export const getOrderById = async (id) => {
-  const order = await orderRepo.getOrderById(id);
+export const getOrderById = async (id, user) => {
+  const filter = {_id: id};
+
+  if (user.role !== 'admin') {
+    filter.userId = user.id;
+  }
+
+  const order = await orderRepo.getOrderById(filter);
 
   if (!order) {
     throw new CustomError('Order not found', 404);
@@ -122,12 +135,22 @@ export const getOrderById = async (id) => {
   return order;
 };
 
-export const updateOrderStatus = async (id, newStatus) => {
+export const updateOrderStatus = async (id, newStatus, user) => {
   if (!newStatus) {
     throw new CustomError('Status is required', 400);
   }
 
-  const order = await orderRepo.getOrderById(id);
+  const filter = {_id: id};
+
+  if (user.role !== 'admin') {
+    filter.userId = user.id;
+  }
+
+  if (user.role !== 'admin' && newStatus !== 'cancelled') {
+    throw new CustomError('Forbidden', 403);
+  }
+
+  const order = await orderRepo.getOrderById(filter);
 
   if (!order) {
     throw new CustomError('Order not found', 404);
@@ -145,8 +168,18 @@ export const updateOrderStatus = async (id, newStatus) => {
   return orderRepo.updateOrderById(id, {status: newStatus});
 };
 
-export const updateOrderItems = async (orderId, newItems) => {
-  const order = await orderRepo.getOrderById(orderId);
+export const updateOrderItems = async (orderId, newItems, user) => {
+  if (!newItems?.length) {
+    throw new CustomError('Items are required', 400);
+  }
+
+  const filter = {_id: orderId};
+
+  if (user.role !== 'admin') {
+    filter.userId = user.id;
+  }
+
+  const order = await orderRepo.getOrderById(filter);
 
   if (!order) {
     throw new CustomError('Order not found', 404);
@@ -162,15 +195,29 @@ export const updateOrderItems = async (orderId, newItems) => {
   try {
     let totalAmount = 0;
 
+    const existingMap = new Map(
+      order.items.map((i) => [i.productId.toString(), i]),
+    );
+
+    const updatedItems = [];
+
     for (const newItem of newItems) {
-      const existingItem = order.items.find(
-        (i) => i.productId.toString() === newItem.productId,
-      );
+      // Basic validation
+      if (!newItem.productId || !newItem.warehouseId) {
+        throw new CustomError('Invalid item data', 400);
+      }
+
+      if (newItem.quantity <= 0) {
+        throw new CustomError('Quantity must be greater than 0', 400);
+      }
+
+      const productId = newItem.productId.toString();
+      const existingItem = existingMap.get(productId);
 
       const diff = newItem.quantity - (existingItem?.quantity || 0);
 
+      // Deduct additional stock
       if (diff > 0) {
-        // need more stock
         const updated = await inventoryRepo.deductStock({
           productId: newItem.productId,
           warehouseId: newItem.warehouseId,
@@ -183,8 +230,8 @@ export const updateOrderItems = async (orderId, newItems) => {
         }
       }
 
+      // Return stock
       if (diff < 0) {
-        // return stock
         await inventoryRepo.addStock({
           productId: newItem.productId,
           warehouseId: newItem.warehouseId,
@@ -193,12 +240,29 @@ export const updateOrderItems = async (orderId, newItems) => {
         });
       }
 
-      const product = await Product.findById(newItem.productId);
+      // Fetch product inside transaction
+      const product = await Product.findById(newItem.productId).session(
+        session,
+      );
 
-      totalAmount += product.price * newItem.quantity;
+      if (!product) {
+        throw new CustomError('Product not found', 404);
+      }
+
+      const priceSnapshot = existingItem?.priceSnapshot ?? product.price;
+
+      totalAmount += priceSnapshot * newItem.quantity;
+
+      updatedItems.push({
+        productId: newItem.productId,
+        warehouseId: newItem.warehouseId,
+        quantity: newItem.quantity,
+        priceSnapshot,
+      });
     }
 
-    order.items = newItems;
+    // Update order
+    order.set('items', updatedItems);
     order.totalAmount = totalAmount;
 
     await order.save({session});

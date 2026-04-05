@@ -11,8 +11,4 @@ router.use('/inventory', inventoryRoutes);
 router.use('/orders', orderRoutes);
 router.use('/warehouses', warehouseRoutes);
 
-router.get('/', (req, res) => {
-  res.json({message: 'API working'});
-});
-
 export default router;

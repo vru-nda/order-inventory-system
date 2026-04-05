@@ -4,8 +4,8 @@ export const createOrder = async (data, session) => {
   return Order.create([data], {session}).then((res) => res[0]);
 };
 
-export const getOrderById = async (id) => {
-  return Order.findById(id);
+export const getOrderById = (filter) => {
+  return Order.findOne(filter);
 };
 
 export const getOrders = async ({filter, skip, limit}) => {
@@ -82,6 +82,6 @@ export const getCustomerSummary = async () => {
   ]);
 };
 
-export const findByOrderRequestId = async (key) => {
-  return Order.findOne({orderRequestId: key});
+export const findByOrderRequestId = async (key, userId) => {
+  return Order.findOne({orderRequestId: key, userId});
 };

@@ -25,8 +25,9 @@ const orderItemSchema = new mongoose.Schema({
 const orderSchema = new mongoose.Schema(
   {
     userId: {
-      type: String,
+      type: mongoose.Schema.Types.ObjectId,
       required: true,
+      index: true,
     },
     items: [orderItemSchema],
     status: {
@@ -40,7 +41,6 @@ const orderSchema = new mongoose.Schema(
     },
     orderRequestId: {
       type: String,
-      unique: true,
       sparse: true,
     },
   },
@@ -48,5 +48,7 @@ const orderSchema = new mongoose.Schema(
     timestamps: true,
   },
 );
+
+orderSchema.index({orderRequestId: 1, userId: 1}, {unique: true});
 
 export const Order = mongoose.model('Order', orderSchema);
